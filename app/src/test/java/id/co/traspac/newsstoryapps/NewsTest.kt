@@ -83,11 +83,23 @@ class NewsTest {
         assertEquals(listOf("android"), model.state.value.items)
     }
 
+    @Test
+    fun homeLoadsHeadlinesWithoutSelectingSource() = runTest {
+        val page = repository.headlines(null, "", 1)
+        assertEquals("Headline", page.items.single().title)
+        assertFalse(page.hasNext)
+        assertEquals(0, api.calls)
+    }
+
     private class FakeApi : NewsApi {
         var calls = 0
         var query: String? = null
 
-        override suspend fun sources(category: String): SourceResponse {
+        override suspend fun headlines(
+            category: String?, query: String?, page: Int, size: Int, country: String
+        ) = ArticleResponse(1, listOf(ArticleDto("Headline", "https://example.com", null, null)))
+
+        override suspend fun sources(category: String?): SourceResponse {
             calls++
             return SourceResponse((1..12).map { SourceDto("$it", "News $it", null) })
         }

@@ -8,15 +8,21 @@ import java.net.URI
 
 class NewsRepositoryImpl(private val api: NewsApi) : NewsRepository {
     override suspend fun sources(category: String): List<Source> =
-        checkNotNull(api.sources(category).sources).mapNotNull {
+        checkNotNull(api.sources(category.takeUnless { it == "all" }).sources).mapNotNull {
             if (it.id.isNullOrBlank() || it.name.isNullOrBlank()) null
             else Source(it.id, it.name, it.description.orEmpty())
         }.distinctBy { it.id }.sortedBy { it.name.lowercase() }
 
-    override suspend fun articles(source: String, query: String, page: Int): Page<Article> {
-        val size = 20
-        val result = api.articles(source, query.trim().ifBlank { null }, page, size)
-        val rows = checkNotNull(result.articles)
+    private val size = 20
+
+    override suspend fun headlines(category: String?, query: String, page: Int): Page<Article> =
+        api.headlines(category, query.trim().ifBlank { null }, page, size).toPage(page)
+
+    override suspend fun articles(source: String, query: String, page: Int): Page<Article> =
+        api.articles(source, query.trim().ifBlank { null }, page, size).toPage(page)
+
+    private fun ArticleResponse.toPage(page: Int): Page<Article> {
+        val rows = checkNotNull(articles)
         val articles = rows.mapNotNull {
             if (it.title.isNullOrBlank() || it.title == "[Removed]") return@mapNotNull null
             val url = it.url ?: return@mapNotNull null
@@ -24,6 +30,6 @@ class NewsRepositoryImpl(private val api: NewsApi) : NewsRepository {
             if (uri?.scheme != "https" || uri.host == null) return@mapNotNull null
             Article(it.title, url, it.publishedAt.orEmpty().take(10), it.urlToImage)
         }
-        return Page(articles, rows.isNotEmpty() && page * size < result.totalResults)
+        return Page(articles, rows.isNotEmpty() && page * size < totalResults)
     }
 }

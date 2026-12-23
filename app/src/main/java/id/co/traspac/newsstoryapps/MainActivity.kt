@@ -5,7 +5,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -15,7 +16,8 @@ import id.co.traspac.newsstoryapps.domain.FindSources
 import id.co.traspac.newsstoryapps.domain.NewsRepository
 import id.co.traspac.newsstoryapps.domain.Source
 import id.co.traspac.newsstoryapps.ui.ArticleScreen
-import id.co.traspac.newsstoryapps.ui.Categories
+import id.co.traspac.newsstoryapps.ui.NewsHome
+import id.co.traspac.newsstoryapps.ui.categories
 import id.co.traspac.newsstoryapps.ui.NewsList
 import id.co.traspac.newsstoryapps.ui.NewsRow
 import id.co.traspac.newsstoryapps.ui.theme.NewsStoryAppsTheme
@@ -36,16 +38,29 @@ class MainActivity : ComponentActivity() {
 internal fun NewsApp(repository: NewsRepository) {
     val nav = rememberNavController()
     val back: () -> Unit = { nav.navigateUp() }
-    NavHost(nav, startDestination = "categories") {
-        composable("categories") {
-            Categories { nav.navigate("sources/$it") }
+    val openArticle: (Article) -> Unit = { nav.navigate("reader/${Uri.encode(it.url)}") }
+    NavHost(nav, startDestination = "home") {
+        composable("home") {
+            var category by rememberSaveable { mutableStateOf("all") }
+            val model = viewModel<NewsViewModel<Article>>(key = category) {
+                val filter = category.takeUnless { it == "all" }
+                NewsViewModel(Article::url) { query, page -> repository.headlines(filter, query, page) }
+            }
+            NewsHome(
+                category = category,
+                model = model,
+                select = { category = it },
+                sources = { nav.navigate("sources/$category") },
+                openArticle = openArticle
+            )
         }
         composable("sources/{category}") { entry ->
             val category = requireNotNull(entry.arguments?.getString("category"))
             val model = viewModel<NewsViewModel<Source>> {
                 NewsViewModel(Source::id, FindSources(repository, category)::invoke)
             }
-            NewsList(category.replaceFirstChar { it.uppercase() }, "Cari sumber berita", model, back) {
+            val title = if (category == "all") "Semua sumber" else "Sumber · ${categories.getValue(category)}"
+            NewsList(title, "Cari sumber berita", model, back) {
                 NewsRow(it.name, it.description) {
                     nav.navigate("articles/${Uri.encode(it.id)}/${Uri.encode(it.name)}")
                 }
@@ -58,9 +73,7 @@ internal fun NewsApp(repository: NewsRepository) {
                 NewsViewModel(Article::url) { query, page -> repository.articles(id, query, page) }
             }
             NewsList(title, "Cari artikel", model, back) {
-                NewsRow(it.title, it.date, it.image) {
-                    nav.navigate("reader/${Uri.encode(it.url)}")
-                }
+                NewsRow(it.title, it.date, it.image) { openArticle(it) }
             }
         }
         composable("reader/{url}") { entry ->
@@ -68,4 +81,3 @@ internal fun NewsApp(repository: NewsRepository) {
         }
     }
 }
-

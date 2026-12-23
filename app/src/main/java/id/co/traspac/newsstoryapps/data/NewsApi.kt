@@ -5,7 +5,16 @@ import retrofit2.http.Query
 
 interface NewsApi {
     @GET("top-headlines/sources")
-    suspend fun sources(@Query("category") category: String): SourceResponse
+    suspend fun sources(@Query("category") category: String?): SourceResponse
+
+    @GET("top-headlines")
+    suspend fun headlines(
+        @Query("category") category: String?,
+        @Query("q") query: String?,
+        @Query("page") page: Int,
+        @Query("pageSize") size: Int,
+        @Query("country") country: String = "us"
+    ): ArticleResponse
 
     @GET("everything")
     suspend fun articles(

@@ -6,6 +6,7 @@ data class Page<T>(val items: List<T>, val hasNext: Boolean)
 
 interface NewsRepository {
     suspend fun sources(category: String): List<Source>
+    suspend fun headlines(category: String?, query: String, page: Int): Page<Article>
     suspend fun articles(source: String, query: String, page: Int): Page<Article>
 }
 
